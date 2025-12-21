@@ -8,6 +8,45 @@ from chromadb.utils import embedding_functions
 # Initialize FastAPI app
 app = FastAPI(title="Modular RAG Service", version="1.0.0")
 
+@app.on_event("startup")
+async def startup_event():
+    try:
+        # Default domain is 'cars' for this portal
+        domain = "cars"
+        collection = client.get_or_create_collection(
+            name=domain,
+            embedding_function=embedding_func
+        )
+        
+        if collection.count() == 0:
+            print(f"Collection '{domain}' is empty. Populating with initial knowledge...")
+            
+            files_to_index = ["GEMINI.md"]
+            documents = []
+            ids = []
+            metadatas = []
+            
+            for filename in files_to_index:
+                if os.path.exists(filename):
+                    with open(filename, "r", encoding="utf-8") as f:
+                        content = f.read()
+                    documents.append(content)
+                    ids.append(filename)
+                    metadatas.append({"source": filename})
+                    print(f"Found {filename} to index.")
+                else:
+                    print(f"File {filename} not found.")
+            
+            if documents:
+                collection.add(
+                    documents=documents,
+                    ids=ids,
+                    metadatas=metadatas
+                )
+                print(f"Successfully added {len(documents)} documents to '{domain}'.")
+    except Exception as e:
+        print(f"Error during startup population: {str(e)}")
+
 # Configuration
 CHROMA_DB_DIR = "./chroma_db"
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
@@ -90,4 +129,4 @@ async def health_check():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8002)
